@@ -5,6 +5,8 @@ import {
   fixtureInKickoffWindow,
   fixtureMatchesTeamSearch,
   fixtureWindowEnd,
+  formatCalendarDate,
+  formatLeagueSeasonRange,
   kickoffWindowForHour,
   parseFixtureDateRange,
   parseKickoffWindow,
@@ -100,5 +102,31 @@ describe("filterLeagueFixtures", () => {
       arsenalEvenings.map((fixture) => fixture.id),
       [11],
     );
+  });
+});
+
+describe("formatCalendarDate", () => {
+  it("keeps a date-only season bound on the written day", () => {
+    assert.equal(formatCalendarDate("2024-08-09"), "08/09/2024");
+    assert.equal(formatCalendarDate(" 2025-05-03 "), "05/03/2025");
+  });
+
+  it("ignores a time suffix and rejects dates that are not on the calendar", () => {
+    assert.equal(formatCalendarDate("2024-08-09T00:00:00.000Z"), "08/09/2024");
+    assert.equal(formatCalendarDate("2024-13-01"), null);
+    assert.equal(formatCalendarDate("2024-02-31"), null);
+    assert.equal(formatCalendarDate("09/08/2024"), null);
+    assert.equal(formatCalendarDate(""), null);
+    assert.equal(formatCalendarDate(null), null);
+    assert.equal(formatCalendarDate(undefined), null);
+  });
+});
+
+describe("formatLeagueSeasonRange", () => {
+  it("joins both bounds and falls back to the side that exists", () => {
+    assert.equal(formatLeagueSeasonRange("2024-08-09", "2025-05-03"), "08/09/2024 – 05/03/2025");
+    assert.equal(formatLeagueSeasonRange("2024-08-09", null), "08/09/2024");
+    assert.equal(formatLeagueSeasonRange(null, "2025-05-03"), "05/03/2025");
+    assert.equal(formatLeagueSeasonRange(null, null), null);
   });
 });

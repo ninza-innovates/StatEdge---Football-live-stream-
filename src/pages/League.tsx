@@ -17,6 +17,7 @@ import { generateMatchSlug } from "@/utils/matchSlug";
 import {
   filterLeagueFixtures,
   fixtureWindowEnd,
+  formatLeagueSeasonRange,
   parseFixtureDateRange,
   parseKickoffWindow,
   type FixtureDateRange,
@@ -31,8 +32,8 @@ interface League {
   name: string;
   slug: string;
   season: number;
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
   logo: string;
 }
 
@@ -144,6 +145,7 @@ const League = () => {
     { id: "form", label: "Form" },
     { id: "scorers", label: "Top Scorers" },
   ];
+  const seasonRange = formatLeagueSeasonRange(league.startDate, league.endDate);
 
   return (
     <>
@@ -164,19 +166,7 @@ const League = () => {
               <div className="mb-6 flex items-start justify-between">
                 <div>
                   <h1 className="text-3xl font-bold mb-1">{league.name}</h1>
-                  <p className="text-sm text-muted-foreground">
-                    {new Date(league.startDate).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                    })}{" "}
-                    –{" "}
-                    {new Date(league.endDate).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                    })}
-                  </p>
+                  {seasonRange && <p className="text-sm text-muted-foreground">{seasonRange}</p>}
                 </div>
                 <AdminSyncButton />
               </div>
