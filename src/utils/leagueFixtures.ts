@@ -78,3 +78,43 @@ export function filterLeagueFixtures<T extends { date: string; home_team_id: num
       ) && fixtureInKickoffWindow(new Date(fixture.date), options.kickoff),
   );
 }
+
+/**
+ * League season bounds are calendar dates (`YYYY-MM-DD`), not instants.
+ * `new Date("2024-08-09")` is UTC midnight, so viewers west of UTC see the
+ * previous day. Read the date prefix and build a local calendar date instead.
+ * A time suffix, when present, is ignored.
+ */
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/;
+
+export function formatCalendarDate(value: string | null | undefined, locale = "en-US"): string | null {
+  if (typeof value !== "string") return null;
+
+  const match = CALENDAR_DATE.exec(value.trim());
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const local = new Date(year, month - 1, day);
+  if (local.getFullYear() !== year || local.getMonth() !== month - 1 || local.getDate() !== day) {
+    return null;
+  }
+
+  return local.toLocaleDateString(locale, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
+/** "08/09/2024 – 05/03/2025", or whichever side is present. */
+export function formatLeagueSeasonRange(
+  start: string | null | undefined,
+  end: string | null | undefined,
+): string | null {
+  const startLabel = formatCalendarDate(start);
+  const endLabel = formatCalendarDate(end);
+  if (startLabel && endLabel) return `${startLabel} – ${endLabel}`;
+  return startLabel ?? endLabel;
+}
