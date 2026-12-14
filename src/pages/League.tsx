@@ -23,6 +23,7 @@ import {
   type FixtureDateRange,
   type KickoffWindow,
 } from "@/utils/leagueFixtures";
+import { FINISHED_FORM_STATUSES, mergeFinishedFixtures } from "@/utils/recentForm";
 import { AdminSyncButton } from "@/components/AdminSyncButton";
 
 type TabType = "fixtures" | "table" | "form" | "scorers";
@@ -71,8 +72,8 @@ type FixtureRow = {
   goals: { home?: number; away?: number } | null;
 };
 
-const FINISHED_STATUSES = ["FT", "AET", "PEN"]; // adjust if your data differs
 const MATCHES_PER_TEAM = 5; // change to 3 if you want exactly 3
+const FINISHED_FIXTURE_COLUMNS = "id, league_id, date, home_team_id, away_team_id, status, goals";
 
 const League = () => {
   const { slug } = useParams();
@@ -941,21 +942,27 @@ const FormTab = ({ leagueId, setActiveTab }: { leagueId: number; setActiveTab: (
       const srows = standingsData || [];
       setStandings(srows);
 
-      // 3) Fixtures: get a big enough slice & group per team in JS
-      //    Heuristic: pull last (MATCHES_PER_TEAM * teamCount * 2) fixtures to be safe.
+      // 3) Finished fixtures. Results older than 24 hours leave `fixtures`
+      //    for `fixtures_archive`, so both tables are needed for a recent run.
       const teamCount = srows.length || 20;
       const fetchLimit = Math.max(MATCHES_PER_TEAM * teamCount * 2, 200);
+      const finishedQuery = (table: "fixtures" | "fixtures_archive") =>
+        supabase
+          .from(table)
+          .select(FINISHED_FIXTURE_COLUMNS)
+          .eq("league_id", leagueId)
+          .in("status", [...FINISHED_FORM_STATUSES])
+          .order("date", { ascending: false })
+          .limit(fetchLimit);
 
-      const { data: fixturesData, error: fixturesError } = await supabase
-        .from("fixtures")
-        .select("id, league_id, date, home_team_id, away_team_id, status, goals")
-        .eq("league_id", leagueId)
-        .in("status", FINISHED_STATUSES) // only finished games
-        .order("date", { ascending: false })
-        .limit(fetchLimit);
-      if (fixturesError) throw fixturesError;
+      const [liveResult, archiveResult] = await Promise.all([
+        finishedQuery("fixtures"),
+        finishedQuery("fixtures_archive"),
+      ]);
+      if (liveResult.error) throw liveResult.error;
+      if (archiveResult.error) throw archiveResult.error;
 
-      setFixtures(fixturesData || []);
+      setFixtures(mergeFinishedFixtures(liveResult.data ?? [], archiveResult.data ?? []));
     } catch (e) {
       console.error(e);
     } finally {
