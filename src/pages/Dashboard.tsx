@@ -5,6 +5,7 @@ import { DateTime } from "luxon"; // npm i luxon
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { pickFeaturedInsights } from "@/utils/featuredInsights";
+import { fixturesListState } from "@/utils/dashboardFixtures";
 import { generateMatchSlug } from "@/utils/matchSlug";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -162,6 +163,15 @@ const Dashboard = () => {
       return orderA - orderB;
     });
   }, [fixturesToday, leaguesMap, showOnlyFavorites, userFavorites]);
+
+  const visibleFixtureCount = fixturesByLeague.reduce((count, [, rows]) => count + rows.length, 0);
+  const fixturesState = fixturesListState({
+    loading: loadingFixtures,
+    error: fixturesError,
+    totalCount: fixturesToday.length,
+    visibleCount: visibleFixtureCount,
+    favouritesOnly: showOnlyFavorites,
+  });
 
   const scrollToFixtures = () => {
     fixturesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -335,20 +345,25 @@ const Dashboard = () => {
                   <h2 className="text-xl font-bold text-foreground">Today&apos;s Fixtures</h2>
                 </div>
 
-                {loadingFixtures ? (
+                {fixturesState === "loading" ? (
                   <Card className="glass-card p-12 flex flex-col items-center justify-center text-center min-h-[200px]">
                     <Calendar className="h-10 w-10 text-muted-foreground mb-3 opacity-50" />
                     <p className="text-muted-foreground">Loading today’s fixtures…</p>
                   </Card>
-                ) : fixturesError ? (
+                ) : fixturesState === "error" ? (
                   <Card className="glass-card p-12 flex flex-col items-center justify-center text-center min-h-[200px]">
                     <Calendar className="h-10 w-10 text-muted-foreground mb-3 opacity-50" />
                     <p className="text-muted-foreground">{fixturesError}</p>
                   </Card>
-                ) : fixturesToday.length === 0 ? (
+                ) : fixturesState === "empty" ? (
                   <Card className="glass-card p-12 flex flex-col items-center justify-center text-center min-h-[200px]">
                     <Calendar className="h-10 w-10 text-muted-foreground mb-3 opacity-50" />
-                    <p className="text-muted-foreground">No matches found for the selected filters</p>
+                    <p className="text-muted-foreground">No matches today</p>
+                  </Card>
+                ) : fixturesState === "no-favourites" ? (
+                  <Card className="glass-card p-12 flex flex-col items-center justify-center text-center min-h-[200px]">
+                    <Heart className="h-10 w-10 text-muted-foreground mb-3 opacity-50" />
+                    <p className="text-muted-foreground">None of today&apos;s matches are in your favourites</p>
                   </Card>
                 ) : (
                   <div className="space-y-8">
