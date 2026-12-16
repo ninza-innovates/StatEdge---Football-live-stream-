@@ -18,6 +18,7 @@ import { LineupsSection } from "@/components/matchthread/LineupsSection";
 import { BettingInsights } from "@/components/matchthread/BettingInsights";
 import { QuickNav } from "@/components/matchthread/QuickNav";
 import { generateMatchTitle, slugifyTeamName } from "@/utils/matchSlug";
+import { pickMatchThreadFixture } from "@/utils/matchThread";
 import PricingModal from "@/components/PricingModal";
 import { Sparkles, BarChart3, Target, TrendingUp, Users, DollarSign } from "lucide-react";
 
@@ -107,23 +108,34 @@ const MatchThread = () => {
           return;
         }
 
-        const { data: fixtureData, error: fixtureError } = await supabase
-          .from("fixtures")
-          .select("*")
-          .in(
-            "home_team_id",
-            homeCandidates.map((t) => t.id),
-          )
-          .in(
-            "away_team_id",
-            awayCandidates.map((t) => t.id),
-          )
-          .order("date", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        // Finished matches leave `fixtures` for `fixtures_archive`. Search both
+        // and keep the latest meeting. A live row wins when the same id is in both.
+        const homeIds = homeCandidates.map((t) => t.id);
+        const awayIds = awayCandidates.map((t) => t.id);
+        const fixtureQuery = (table: "fixtures" | "fixtures_archive") =>
+          supabase
+            .from(table)
+            .select("*")
+            .in("home_team_id", homeIds)
+            .in("away_team_id", awayIds)
+            .order("date", { ascending: false })
+            .limit(1);
+
+        const [liveFixtures, archivedFixtures] = await Promise.all([
+          fixtureQuery("fixtures"),
+          fixtureQuery("fixtures_archive"),
+        ]);
 
         if (cancelled) return;
-        if (fixtureError) throw fixtureError;
+        if (liveFixtures.error) throw liveFixtures.error;
+        if (archivedFixtures.error) {
+          console.error("Error loading archived fixture:", archivedFixtures.error);
+        }
+
+        const fixtureData = pickMatchThreadFixture(
+          liveFixtures.data ?? [],
+          archivedFixtures.error ? [] : (archivedFixtures.data ?? []),
+        );
 
         if (!fixtureData) {
           console.error("Fixture not found");
@@ -148,7 +160,7 @@ const MatchThread = () => {
         if (leagueError) throw leagueError;
         setLeague(leagueData);
 
-        const { data: aiData, error: aiError } = await supabase
+        const { data: liveSummary, error: aiError } = await supabase
           .from("ai_summaries")
           .select("*")
           .eq("fixture_id", fixtureData.id)
@@ -156,6 +168,25 @@ const MatchThread = () => {
 
         if (cancelled) return;
         if (aiError && aiError.code !== "PGRST116") throw aiError;
+
+        // The sync job moves the analysis into `ai_summaries_archive` with the fixture.
+        let aiData = liveSummary;
+        if (!aiData) {
+          const { data: archivedSummaries, error: archivedAiError } = await supabase
+            .from("ai_summaries_archive")
+            .select("*")
+            .eq("fixture_id", fixtureData.id)
+            .order("archived_at", { ascending: false })
+            .limit(1);
+
+          if (cancelled) return;
+          if (archivedAiError) {
+            console.error("Error loading archived match analysis:", archivedAiError);
+          } else {
+            aiData = archivedSummaries?.[0] ?? null;
+          }
+        }
+
         setAiSummary(aiData);
       } catch (error) {
         if (!cancelled) console.error("Error fetching match data:", error);
