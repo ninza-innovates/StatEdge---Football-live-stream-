@@ -31,6 +31,7 @@ type FixtureRow = {
 
 type StandingRow = {
   team_id: number;
+  league_id: number;
   rank: number;
   points: number;
   goals_for: number;
@@ -95,7 +96,7 @@ const Dashboard = () => {
         // Standings (for ranks/form to power insights)
         const { data: standingsData, error: standingsErr } = await supabase
           .from("standings")
-          .select("team_id, rank, points, goals_for, goals_against, played, form")
+          .select("team_id, league_id, rank, points, goals_for, goals_against, played, form")
           .order("rank", { ascending: true });
         if (standingsErr) throw standingsErr;
         setStandings((standingsData || []) as StandingRow[]);

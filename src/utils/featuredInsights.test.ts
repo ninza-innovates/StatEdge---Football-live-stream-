@@ -11,9 +11,11 @@ function standing(
   rank: number,
   form: string | null = null,
   goals: { for: number; against: number; played: number } = { for: 0, against: 0, played: 10 },
+  league_id?: number,
 ): InsightStanding {
   return {
     team_id,
+    league_id,
     rank,
     form,
     goals_for: goals.for,
@@ -147,5 +149,30 @@ describe("pickFeaturedInsights", () => {
       [standing(1, 1), standing(1, 12), standing(2, 2)],
     );
     assert.equal(insights[0]?.tag, "Big Match");
+  });
+
+  it("scores a fixture from its own league table when a club is in another competition", () => {
+    const domestic = pickFeaturedInsights(
+      [fixture(20, 1, 2)],
+      [
+        standing(1, 1, "WWWWWW", undefined, 2),
+        standing(2, 2, "DD", undefined, 2),
+        standing(1, 10, "L", undefined, 39),
+        standing(2, 14, "L", undefined, 39),
+      ],
+    );
+    assert.deepEqual(domestic, []);
+
+    const europe = pickFeaturedInsights(
+      [{ ...fixture(21, 1, 2), league_id: 2 }],
+      [
+        standing(1, 15, "L", undefined, 39),
+        standing(2, 16, "L", undefined, 39),
+        standing(1, 1, null, undefined, 2),
+        standing(2, 4, null, undefined, 2),
+      ],
+    );
+    assert.equal(europe[0]?.tag, "Big Match");
+    assert.equal(europe[0]?.heat, 95);
   });
 });
