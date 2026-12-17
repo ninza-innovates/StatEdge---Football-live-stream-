@@ -2,10 +2,12 @@ export type InsightFixture = {
   id: number;
   home_team_id: number;
   away_team_id: number;
+  league_id?: number;
 };
 
 export type InsightStanding = {
   team_id: number;
+  league_id?: number;
   rank: number;
   goals_for: number;
   goals_against: number;
@@ -36,10 +38,34 @@ function goalsPerGame(standing: InsightStanding | undefined): number {
 }
 
 /**
+ * Table row that should score one club in a fixture.
+ * Clubs are stored once per competition, so the same team id can be 3rd in
+ * Europe and 12th at home. The fixture's own league is the row that counts.
+ * Rows that do not name a league stay as a fallback for older callers.
+ */
+export function standingForFixture(
+  standings: readonly InsightStanding[],
+  teamId: number,
+  leagueId: number | undefined,
+): InsightStanding | undefined {
+  let first: InsightStanding | undefined;
+  let unscoped: InsightStanding | undefined;
+
+  for (const row of standings) {
+    if (row.team_id !== teamId) continue;
+    if (leagueId != null && row.league_id === leagueId) return row;
+    if (first === undefined) first = row;
+    if (row.league_id == null && unscoped === undefined) unscoped = row;
+  }
+
+  if (leagueId == null) return first;
+  return unscoped;
+}
+
+/**
  * Pick the spiciest fixtures for the dashboard.
  * A fixture can match more than one rule; the highest heat is kept,
  * and at most `limit` fixtures are returned (hottest first).
- * The first standing row for a team id is the one that counts.
  */
 export function pickFeaturedInsights<T extends InsightFixture>(
   fixtures: readonly T[],
@@ -48,13 +74,11 @@ export function pickFeaturedInsights<T extends InsightFixture>(
 ): FeaturedInsight<T>[] {
   if (!fixtures.length || !standings.length) return [];
 
-  const standingOf = (id: number) => standings.find((s) => s.team_id === id);
-
   const out: FeaturedInsight<T>[] = [];
 
   for (const fx of fixtures) {
-    const home = standingOf(fx.home_team_id);
-    const away = standingOf(fx.away_team_id);
+    const home = standingForFixture(standings, fx.home_team_id, fx.league_id);
+    const away = standingForFixture(standings, fx.away_team_id, fx.league_id);
     const r1 = home?.rank ?? MISSING_RANK;
     const r2 = away?.rank ?? MISSING_RANK;
     const diff = Math.abs(r1 - r2);
