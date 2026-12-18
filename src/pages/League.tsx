@@ -24,6 +24,13 @@ import {
   type KickoffWindow,
 } from "@/utils/leagueFixtures";
 import { FINISHED_FORM_STATUSES, mergeFinishedFixtures } from "@/utils/recentForm";
+import {
+  standingZone,
+  standingZoneLegend,
+  standingZoneTone,
+  type StandingTone,
+  type StandingZone,
+} from "@/utils/tableZones";
 import { AdminSyncButton } from "@/components/AdminSyncButton";
 
 type TabType = "fixtures" | "table" | "form" | "scorers";
@@ -731,6 +738,51 @@ const FixturesTab = ({
   );
 };
 
+const ZONE_ROW_CLASS: Record<StandingTone, string> = {
+  green: "bg-emerald-500/5",
+  blue: "bg-blue-500/5",
+  amber: "bg-amber-500/5",
+  red: "bg-red-500/5",
+};
+
+const ZONE_BADGE_CLASS: Record<StandingTone, string> = {
+  green: "bg-primary/20 text-primary",
+  blue: "bg-blue-500/15 text-blue-500",
+  amber: "bg-amber-500/15 text-amber-500",
+  red: "bg-red-500/15 text-red-500",
+};
+
+const ZONE_SWATCH_CLASS: Record<StandingTone, string> = {
+  green: "bg-emerald-500/20 border border-emerald-500/40",
+  blue: "bg-blue-500/20 border border-blue-500/40",
+  amber: "bg-amber-500/20 border border-amber-500/40",
+  red: "bg-red-500/20 border border-red-500/40",
+};
+
+function zoneRowClass(zone: StandingZone | null): string {
+  return zone ? ZONE_ROW_CLASS[standingZoneTone(zone)] : "";
+}
+
+function zoneBadgeClass(zone: StandingZone | null): string {
+  return zone ? ZONE_BADGE_CLASS[standingZoneTone(zone)] : "bg-muted text-muted-foreground";
+}
+
+function StandingZoneLegend({ leagueId, tableSize }: { leagueId: number; tableSize: number }) {
+  const legend = standingZoneLegend(leagueId, tableSize);
+  if (legend.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-xs">
+      {legend.map((item) => (
+        <div key={item.zone} className="flex items-center gap-2">
+          <div className={`h-3 w-3 rounded ${ZONE_SWATCH_CLASS[item.tone]}`} />
+          <span className="text-muted-foreground">{item.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Table Tab Component
 const TableTab = ({ leagueId }: { leagueId: number }) => {
   const [standings, setStandings] = useState<any[]>([]);
@@ -776,11 +828,9 @@ const TableTab = ({ leagueId }: { leagueId: number }) => {
     <div className="space-y-4 max-w-full overflow-x-hidden">
       {/* Mobile cards (no page overflow) */}
       <div className="md:hidden grid grid-cols-1 gap-3 max-w-full">
-        {standings.map((s, index) => {
+        {standings.map((s) => {
           const team = teams.get(s.team_id);
-          const top4 = index < 4;
-          const europa = index >= 4 && index < 6;
-          const relegation = index >= standings.length - 3;
+          const zone = standingZone(leagueId, s.rank, standings.length);
 
           return (
             <div
@@ -789,8 +839,7 @@ const TableTab = ({ leagueId }: { leagueId: number }) => {
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`h-7 w-7 shrink-0 rounded text-xs font-bold grid place-items-center
-                    ${top4 ? "bg-primary/20 text-primary" : relegation ? "bg-red-500/15 text-red-500" : "bg-muted text-muted-foreground"}`}
+                  className={`h-7 w-7 shrink-0 rounded text-xs font-bold grid place-items-center ${zoneBadgeClass(zone)}`}
                 >
                   {s.rank}
                 </div>
@@ -849,16 +898,9 @@ const TableTab = ({ leagueId }: { leagueId: number }) => {
               </tr>
             </thead>
             <tbody>
-              {standings.map((s, index) => {
+              {standings.map((s) => {
                 const team = teams.get(s.team_id);
-                const tint =
-                  index < 4
-                    ? "bg-emerald-500/5"
-                    : index < 6
-                      ? "bg-blue-500/5"
-                      : index >= standings.length - 3
-                        ? "bg-red-500/5"
-                        : "";
+                const tint = zoneRowClass(standingZone(leagueId, s.rank, standings.length));
 
                 return (
                   <tr key={s.team_id} className={`border-b hover:bg-accent/50 transition-colors ${tint}`}>
@@ -890,22 +932,9 @@ const TableTab = ({ leagueId }: { leagueId: number }) => {
             </tbody>
           </table>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 text-xs">
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded bg-emerald-500/20 border border-emerald-500/40" />
-            <span className="text-muted-foreground">Champions League</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded bg-blue-500/20 border border-blue-500/40" />
-            <span className="text-muted-foreground">Europa League</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded bg-red-500/20 border border-red-500/40" />
-            <span className="text-muted-foreground">Relegation</span>
-          </div>
-        </div>
       </div>
+
+      <StandingZoneLegend leagueId={leagueId} tableSize={standings.length} />
     </div>
   );
 };
@@ -1171,16 +1200,14 @@ const FormTab = ({ leagueId, setActiveTab }: { leagueId: number; setActiveTab: (
 
           <div className="space-y-1">
             {teamsWithRecentMatches.map((t) => {
-              const top4 = t.rank <= 4;
-              const rel = t.rank >= Math.max(teamsWithRecentMatches.length - 2, teamsWithRecentMatches.length - 2); // bottom 3 in full list if you want: t.rank >= (len-2)
+              const zone = standingZone(leagueId, t.rank, teamsWithRecentMatches.length);
               return (
                 <div
                   key={t.id}
                   className="flex items-center gap-3 py-2.5 px-3 rounded-lg transition-all hover:bg-accent/50"
                 >
                   <div
-                    className={`h-6 w-6 rounded text-[11px] font-bold grid place-items-center
-                      ${top4 ? "bg-primary/20 text-primary" : rel ? "bg-red-500/20 text-red-400" : "bg-muted text-muted-foreground"}`}
+                    className={`h-6 w-6 rounded text-[11px] font-bold grid place-items-center ${zoneBadgeClass(zone)}`}
                   >
                     {t.rank}
                   </div>
