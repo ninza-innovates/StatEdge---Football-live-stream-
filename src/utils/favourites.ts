@@ -1,3 +1,5 @@
+import { isFinishedMatchStatus, isInPlayMatchStatus, matchStatusLabel } from "./matchStatus.ts";
+
 /**
  * A saved match, ready to render on the favourites page.
  * Finished fixtures leave `fixtures` for `fixtures_archive`. A favourite whose
@@ -98,4 +100,24 @@ export function toFavouriteCard(input: {
       goals: numericScore(input.fixture.goals),
     },
   };
+}
+
+export type FavouriteResultDisplay =
+  | { kind: "score"; home: number; away: number }
+  | { kind: "label"; label: string };
+
+/**
+ * What the favourites card shows between the two clubs.
+ * A live or finished match with a score shows that score, including awarded
+ * and walkover results. Anything else uses a readable status label instead of
+ * the raw API code.
+ */
+export function favouriteResultDisplay(
+  status: string,
+  goals: { home: number; away: number } | null,
+): FavouriteResultDisplay {
+  if (goals && (isFinishedMatchStatus(status) || isInPlayMatchStatus(status))) {
+    return { kind: "score", home: goals.home, away: goals.away };
+  }
+  return { kind: "label", label: matchStatusLabel(status) };
 }

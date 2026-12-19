@@ -55,3 +55,35 @@ export function shouldShowMatchCountdown(timeUntilMs: number): boolean {
   const hoursUntil = Math.floor(timeUntilMs / HOUR_MS);
   return timeUntilMs > 0 && hoursUntil < 72;
 }
+
+/**
+ * Short labels for API-Football status codes.
+ * Favourites used to print the raw code (`NS`, `HT`, `PST`) on the card.
+ */
+const STATUS_LABELS: Record<string, string> = {
+  TBD: "Kick-off TBD",
+  NS: "Upcoming",
+  "1H": "First half",
+  HT: "Half time",
+  "2H": "Second half",
+  ET: "Extra time",
+  BT: "Break",
+  P: "Penalties",
+  LIVE: "Live",
+  FT: "Full time",
+  AET: "After extra time",
+  PEN: "After penalties",
+  SUSP: "Suspended",
+  INT: "Interrupted",
+  PST: "Postponed",
+  CANC: "Cancelled",
+  ABD: "Abandoned",
+  AWD: "Awarded",
+  WO: "Walkover",
+};
+
+export function matchStatusLabel(status: string): string {
+  const code = status.trim().toUpperCase();
+  if (!code) return "Unknown";
+  return STATUS_LABELS[code] ?? status.trim();
+}
