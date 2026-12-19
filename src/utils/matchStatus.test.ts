@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   matchBadge,
   matchCountdownText,
+  matchStatusLabel,
   shouldShowMatchCountdown,
 } from "./matchStatus.ts";
 
@@ -58,5 +59,22 @@ describe("shouldShowMatchCountdown", () => {
     assert.equal(shouldShowMatchCountdown(72 * HOUR), false);
     assert.equal(shouldShowMatchCountdown(0), false);
     assert.equal(shouldShowMatchCountdown(-HOUR), false);
+  });
+});
+
+describe("matchStatusLabel", () => {
+  it("names upcoming, in-play, finished, and stopped matches", () => {
+    assert.equal(matchStatusLabel("NS"), "Upcoming");
+    assert.equal(matchStatusLabel("HT"), "Half time");
+    assert.equal(matchStatusLabel("1H"), "First half");
+    assert.equal(matchStatusLabel("PEN"), "After penalties");
+    assert.equal(matchStatusLabel("PST"), "Postponed");
+    assert.equal(matchStatusLabel("WO"), "Walkover");
+  });
+
+  it("keeps an unknown code and treats a blank status as unknown", () => {
+    assert.equal(matchStatusLabel("XYZ"), "XYZ");
+    assert.equal(matchStatusLabel("  "), "Unknown");
+    assert.equal(matchStatusLabel("ns"), "Upcoming");
   });
 });
