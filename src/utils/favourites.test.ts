@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readFavouriteFixture, toFavouriteCard } from "./favourites.ts";
+import { favouriteResultDisplay, readFavouriteFixture, toFavouriteCard } from "./favourites.ts";
 
 const fixture = {
   id: 42,
@@ -76,5 +76,37 @@ describe("toFavouriteCard", () => {
     });
     assert.equal(card?.fixture.goals, null);
     assert.equal(card?.fixture.status, "NS");
+  });
+});
+
+describe("favouriteResultDisplay", () => {
+  it("shows the score for finished and in-play matches", () => {
+    assert.deepEqual(favouriteResultDisplay("FT", { home: 2, away: 1 }), {
+      kind: "score",
+      home: 2,
+      away: 1,
+    });
+    assert.deepEqual(favouriteResultDisplay("AET", { home: 1, away: 1 }), {
+      kind: "score",
+      home: 1,
+      away: 1,
+    });
+    assert.deepEqual(favouriteResultDisplay("WO", { home: 3, away: 0 }), {
+      kind: "score",
+      home: 3,
+      away: 0,
+    });
+    assert.deepEqual(favouriteResultDisplay("HT", { home: 1, away: 0 }), {
+      kind: "score",
+      home: 1,
+      away: 0,
+    });
+  });
+
+  it("labels upcoming, postponed, and scoreless finished matches", () => {
+    assert.deepEqual(favouriteResultDisplay("NS", null), { kind: "label", label: "Upcoming" });
+    assert.deepEqual(favouriteResultDisplay("PST", null), { kind: "label", label: "Postponed" });
+    assert.deepEqual(favouriteResultDisplay("FT", null), { kind: "label", label: "Full time" });
+    assert.deepEqual(favouriteResultDisplay("AWD", null), { kind: "label", label: "Awarded" });
   });
 });

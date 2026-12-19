@@ -12,13 +12,30 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { generateMatchSlug } from "@/utils/matchSlug";
 import {
+  favouriteResultDisplay,
   readFavouriteFixture,
   toFavouriteCard,
   type FavouriteCard,
   type FavouriteFixtureSource,
 } from "@/utils/favourites";
 
-const FINISHED_STATUSES = new Set(["FT", "AET", "PEN"]);
+function FavouriteResult({
+  status,
+  goals,
+}: {
+  status: string;
+  goals: { home: number; away: number } | null;
+}) {
+  const result = favouriteResultDisplay(status, goals);
+  if (result.kind === "score") {
+    return (
+      <div className="text-2xl font-bold">
+        {result.home} - {result.away}
+      </div>
+    );
+  }
+  return <Badge>{result.label}</Badge>;
+}
 
 /**
  * Prefer the live fixture joined from `fixtures`.
@@ -222,13 +239,7 @@ export default function Favourites() {
                           </div>
                           
                           <div className="text-center px-4">
-                            {FINISHED_STATUSES.has(fav.fixture.status) && fav.fixture.goals ? (
-                              <div className="text-2xl font-bold">
-                                {fav.fixture.goals.home} - {fav.fixture.goals.away}
-                              </div>
-                            ) : (
-                              <Badge>{fav.fixture.status}</Badge>
-                            )}
+                            <FavouriteResult status={fav.fixture.status} goals={fav.fixture.goals} />
                           </div>
 
                           <div className="flex items-center gap-2 flex-1 justify-end">
